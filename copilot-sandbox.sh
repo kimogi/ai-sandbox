@@ -17,8 +17,6 @@ echo "Launching Dixie Flatline sandbox"
 echo "Project: $PROJECT_PATH"
 echo "=========================================="
 echo ""
-echo "Hey bro. Run 'flatline' to access my construct."
-echo ""
 
 # Run the container
 docker run --rm -it \
