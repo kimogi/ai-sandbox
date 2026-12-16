@@ -29,18 +29,32 @@ export PATH=$PATH:/$HOME/copilot-sandbox
 
 Navigate to your project workspace directory with relevant sources and launch ```copilot-sandbox.sh```
 
-This will run the Docker container and log you in. You should see this banner.
+This will run the Docker container and log you in. The host prints one line:
 
 ```
-==========================================
-Launching Copilot sandbox container
-Project: <your project path>
-==========================================
-
-Inside the container, run 'copilot' to open the CLI.
-
-root@copilot-sandbox:/workspace#
+▸ Jacking into <your project path>…
 ```
+
+Inside the container, the first shell clears the screen and plays the Dixie Flatline boot banner, which takes about 4 seconds. A heart-monitor trace flatlines, Dixie's construct boots up and he gives you a two-finger salute. Press any key to skip to the end. The banner finishes with:
+
+```
+Hey bro, you're in. Run 'flatline' to access my construct.
+root@dixie-box:/workspace#
+```
+
+The banner plays once per container. Later shells (`bash`, `docker exec`) print only the greeting line. Run `dixie-banner` inside the container to replay it.
+
+#### Banner settings
+
+Set these on the host before running `copilot-sandbox.sh`. They are passed into the container.
+
+| Variable | Effect |
+|---|---|
+| `DIXIE_BANNER=static` | Show the final frame without the animation. |
+| `DIXIE_BANNER=off` | Print only the greeting line. |
+| `NO_COLOR=1` | Draw the banner without colour. |
+
+The banner uses 256 colours when your terminal's `TERM` includes `256color`, and 16 colours otherwise. It falls back to the plain greeting line when the terminal is smaller than 80×24.
 
 Run ```copilot``` and follow the usual Copilot CLI setup steps. You only need to set it up once. After setup is done, you can quit the container and relaunch as many instances as you need.
 

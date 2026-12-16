@@ -1,0 +1,520 @@
+#!/usr/bin/env bash
+# dixie-banner — Dixie Flatline boot banner for the copilot sandbox.
+#
+# Usage:
+#   dixie-banner             play the banner (always plays); any key or
+#                            Ctrl-C skips to the final frame
+#   dixie-banner --boot      play once per container; later calls print the
+#                            plain greeting (used from /etc/bash.bashrc)
+#   dixie-banner --frame N   print portrait frame N (1-4) as a still
+#   dixie-banner --frame all print every frame, one after another
+#
+# Settings (environment):
+#   DIXIE_BANNER=on|static|off  animate (default), final frame only, or
+#                               plain greeting only
+#   NO_COLOR                    shapes only, no colour
+#   TERM                        "*256color*" → 256 colours, otherwise 16
+#
+# Falls back to the plain greeting when not on a terminal, TERM is dumb,
+# the locale is not UTF-8, or the terminal is smaller than 80×24.
+#
+# Art: each pixel is one character; two pixel rows make one terminal row,
+# drawn with the upper half block (fg = top pixel, bg = bottom pixel).
+#   .  transparent        0 lens          1-5 construct greens (dark → bright)
+#   6  teal highlight     7 lens glint    8-9 jacket teals     e pale cyan
+#   a-d  amber hand (a base, b shadow, c highlight, d outline)
+
+W=48 # canvas width in pixels (= terminal columns)
+H=40 # canvas height in pixels (= 2 × terminal rows)
+
+# Portrait: head and shoulders, no hand.
+read -r -d '' ART_BASE <<'ART'
+................................................
+.....................23333333333332.............
+...................122333333333333221...........
+..................12232223222322232221..........
+.................1222222222222222222221.........
+.................1212222222222222222121.........
+.................1213444444444444443121.........
+.................1234555555555555554321.........
+.................1344444444444444444431.........
+.................1341111111441111111431.........
+................311111111111111111111113........
+................310e7000000440e700000013........
+................310700000004407000000013........
+................310000000604400000006013........
+................231000000014410000000132........
+................234111111145541111111432........
+................234555554445434444444332........
+................134444444445434444444331........
+.................3444444432112344444433.........
+.................3444423232323232344432.........
+.................2343432111111112343432.........
+.................2323223344444433223232.........
+..................23232323434323232321..........
+...................123232343432323231...........
+....................1232323434232321............
+......................123233332321..............
+.....................22111111111122.............
+.....................21122222222112.............
+.....................23333333333332.............
+................889992333333333333299988........
+.............888999969233333333332969999888.....
+...........8889999966692333333332966699999888...
+..........888999999669969233332969966999999888..
+.........88899999996699996922969999669999999888.
+.........88899999999999999611699999999999999888.
+........8889999999999999999669999999999999999888
+........8889999999999999999999999999999999999888
+........8889999999999999999999999999999999999888
+........8889999999999999999999999999999999999888
+........8889999999999999999999999999999999999888
+ART
+
+# Saluting hand (fingers at the brow) and the sleeved forearm beneath it.
+# Each layer is shifted per frame, so the hand can leave the brow while
+# the elbow stays put.
+read -r -d '' ART_HAND <<'ART'
+................................................
+................................................
+................................................
+................................................
+................................................
+.................ca.............................
+..............cabca.............................
+..............cabca.............................
+..............cabca.............................
+..............cabca.............................
+.............dcabcab............................
+............dcaaaaab............................
+...........dcaaaaaab............................
+..........dcaaabbaab............................
+..........dcaaaaaabd............................
+..........dbaaaabbd.............................
+..........dbaaaabd..............................
+.........dbaaaabd...............................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+ART
+
+read -r -d '' ART_ARM <<'ART'
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+................................................
+.........e6666666...............................
+........89999998................................
+.......89999998.................................
+......89999998..................................
+.....89999998...................................
+....89999998....................................
+...89999998.....................................
+..89999998......................................
+.89999998.......................................
+89999998........................................
+999999998.......................................
+99999999988.....................................
+9999999999998...................................
+99999999999.....................................
+9999999999......................................
+999999999.......................................
+999999999.......................................
+99999999........................................
+99999999........................................
+99999999........................................
+99999999........................................
+99999999........................................
+ART
+# Layer offsets (dx dy) per frame: 1 idle, 2 rising, 3 at brow, 4 flick out.
+# An empty offset leaves the layer out.
+FRAME_HAND=("" "-3 13" "0 0" "-3 0")
+FRAME_ARM=("" "-3 13" "0 0" "0 0")
+FRAMES=4
+
+GREETING="Hey bro, you're in. Run 'flatline' to access my construct."
+MARKER=/tmp/.dixie-booted
+MIN_COLS=80
+MIN_ROWS=24
+
+# Every 4th pixel row is darkened one step to give the construct scanlines.
+declare -A DARKER=([5]=4 [4]=3 [3]=2 [2]=1 [9]=8 [6]=9 [e]=6)
+
+declare -A C256=(
+	[0]=233 [1]=22 [2]=28 [3]=34 [4]=40 [5]=83 [6]=37 [7]=51
+	[8]=23 [9]=30 [e]=159 [a]=214 [b]=172 [c]=222 [d]=130
+)
+# 16-colour fallback: SGR foreground codes (background = code + 10).
+declare -A C16=(
+	[0]=30 [1]=32 [2]=32 [3]=32 [4]=92 [5]=92 [6]=36 [7]=96
+	[8]=36 [9]=36 [e]=97 [a]=93 [b]=33 [c]=93 [d]=33
+)
+
+pick_palette() {
+	if [[ -n ${NO_COLOR-} ]]; then
+		MODE=mono
+	elif [[ ${TERM-} == *256color* ]]; then
+		MODE=256
+	else
+		MODE=16
+	fi
+}
+
+# sgr PALETTE_CHAR — print the escape that sets the foreground to that colour.
+sgr() {
+	case $MODE in
+	256) printf '\e[38;5;%sm' "${C256[$1]}" ;;
+	16) printf '\e[%sm' "${C16[$1]}" ;;
+	esac
+}
+
+# ---------------------------------------------------------------- canvas --
+
+blank_canvas() {
+	local y row
+	printf -v row '%*s' "$W" ''
+	row=${row// /.}
+	CANVAS=()
+	for ((y = 0; y < H; y++)); do CANVAS[y]=$row; done
+}
+
+# plot X Y CHAR — set one pixel of CANVAS.
+plot() {
+	CANVAS[$2]=${CANVAS[$2]:0:$1}$3${CANVAS[$2]:$1+1}
+}
+
+# overlay ART OFFSET — draw a sprite layer onto CANVAS, shifted by "dx dy".
+overlay() {
+	[[ -n $2 ]] || return 0
+	local -a layer
+	local dx dy y x tx ty row ch
+	mapfile -t layer <<<"$1"
+	read -r dx dy <<<"$2"
+	for ((y = 0; y < H; y++)); do
+		ty=$((y + dy))
+		((ty < 0 || ty >= H)) && continue
+		row=${layer[y]}
+		[[ $row == *[!.]* ]] || continue
+		for ((x = 0; x < W; x++)); do
+			ch=${row:x:1}
+			[[ $ch == . ]] && continue
+			tx=$((x + dx))
+			((tx < 0 || tx >= W)) && continue
+			plot "$tx" "$ty" "$ch"
+		done
+	done
+}
+
+scanlines() {
+	local y x row ch out
+	for ((y = 3; y < H; y += 4)); do
+		row=${CANVAS[y]}
+		out=""
+		for ((x = 0; x < W; x++)); do
+			ch=${row:x:1}
+			out+=${DARKER[$ch]-$ch}
+		done
+		CANVAS[y]=$out
+	done
+}
+
+# compose_frame N — fill CANVAS with portrait frame N.
+compose_frame() {
+	mapfile -t CANVAS <<<"$ART_BASE"
+	overlay "$ART_ARM" "${FRAME_ARM[$1 - 1]}"
+	overlay "$ART_HAND" "${FRAME_HAND[$1 - 1]}"
+	scanlines
+}
+
+# ECG trace: the y of the line at each x, two heartbeats, then flat.
+ECG_BASE=22
+ECG_Y=()
+ecg_trace() {
+	local x beat
+	for ((x = 0; x < W; x++)); do ECG_Y[x]=$ECG_BASE; done
+	for beat in 4 19; do
+		ECG_Y[beat]=21 ECG_Y[beat + 1]=20 ECG_Y[beat + 2]=21
+		ECG_Y[beat + 4]=24 ECG_Y[beat + 5]=6 ECG_Y[beat + 6]=33
+		ECG_Y[beat + 7]=23 ECG_Y[beat + 9]=20 ECG_Y[beat + 10]=19
+		ECG_Y[beat + 11]=20
+	done
+}
+
+# compose_ecg REVEAL COLOUR — the trace up to column REVEAL; the newest
+# column is drawn bright as the sweep head.
+compose_ecg() {
+	local reveal=$1 colour=$2 x y y0 y1 prev ch
+	blank_canvas
+	prev=${ECG_Y[0]}
+	for ((x = 0; x < reveal && x < W; x++)); do
+		y0=$prev y1=${ECG_Y[x]}
+		((y0 > y1)) && { y=$y0 y0=$y1 y1=$y; }
+		ch=$colour
+		((x == reveal - 1)) && ch=e
+		for ((y = y0; y <= y1; y++)); do plot "$x" "$y" "$ch"; done
+		prev=${ECG_Y[x]}
+	done
+}
+
+# compose_noise PERCENT — idle portrait with PERCENT of pixels scrambled.
+compose_noise() {
+	local pct=$1 y x row out ch
+	local noise=(. . . 1 2 3 5)
+	compose_frame 1
+	for ((y = 0; y < H; y++)); do
+		row=${CANVAS[y]}
+		out=""
+		for ((x = 0; x < W; x++)); do
+			if ((RANDOM % 100 < pct)); then
+				out+=${noise[RANDOM % ${#noise[@]}]}
+			else
+				out+=${row:x:1}
+			fi
+		done
+		CANVAS[y]=$out
+	done
+	# a few whole scanlines tear sideways
+	for ((x = 0; x < pct / 15; x++)); do
+		y=$((RANDOM % H))
+		CANVAS[y]=${CANVAS[y]:3}...
+	done
+}
+
+# ---------------------------------------------------------------- output --
+
+# cell TOP BOTTOM — append one terminal cell for two stacked pixels to OUT.
+cell() {
+	local t=$1 b=$2
+	case $MODE in
+	mono)
+		if [[ $t != . && $b != . ]]; then OUT+="█"
+		elif [[ $t != . ]]; then OUT+="▀"
+		elif [[ $b != . ]]; then OUT+="▄"
+		else OUT+=" "; fi
+		;;
+	256)
+		if [[ $t == . && $b == . ]]; then OUT+=$'\e[0m '
+		elif [[ $b == . ]]; then OUT+=$'\e[0;38;5;'"${C256[$t]}m▀"
+		elif [[ $t == . ]]; then OUT+=$'\e[0;38;5;'"${C256[$b]}m▄"
+		elif [[ $t == "$b" ]]; then OUT+=$'\e[0;38;5;'"${C256[$t]}m█"
+		else OUT+=$'\e[0;38;5;'"${C256[$t]};48;5;${C256[$b]}m▀"; fi
+		;;
+	16)
+		if [[ $t == . && $b == . ]]; then OUT+=$'\e[0m '
+		elif [[ $b == . ]]; then OUT+=$'\e[0;'"${C16[$t]}m▀"
+		elif [[ $t == . ]]; then OUT+=$'\e[0;'"${C16[$b]}m▄"
+		elif [[ $t == "$b" ]]; then OUT+=$'\e[0;'"${C16[$t]}m█"
+		else OUT+=$'\e[0;'"${C16[$t]};$((C16[$b] + 10))m▀"; fi
+		;;
+	esac
+}
+
+# draw_canvas — print CANVAS, each line indented by INDENT columns.
+draw_canvas() {
+	local y x top bot pad
+	printf -v pad '%*s' "$INDENT" ''
+	for ((y = 0; y < H; y += 2)); do
+		top=${CANVAS[y]} bot=${CANVAS[y + 1]}
+		OUT=$pad
+		for ((x = 0; x < W; x++)); do
+			cell "${top:x:1}" "${bot:x:1}"
+		done
+		[[ $MODE == mono ]] || OUT+=$'\e[0m'
+		printf '%s\n' "$OUT"
+	done
+}
+
+# show — repaint CANVAS at the top of the screen.
+show() {
+	printf '\e[H'
+	draw_canvas
+}
+
+plain_greeting() {
+	printf '%s\n' "$GREETING"
+}
+
+# ------------------------------------------------------------- animation --
+
+SKIPPED=0
+
+# pause SECONDS — wait, or return 1 straight away once a key was pressed.
+pause() {
+	((SKIPPED)) && return 1
+	if read -rsn1 -t "$1" _ </dev/tty; then
+		SKIPPED=1
+		# swallow the rest of what was typed so it never reaches the prompt
+		while read -rsn1 -t 0.01 _ </dev/tty; do :; done
+		return 1
+	fi
+	return 0
+}
+
+cleanup() {
+	printf '\e[0m\e[?25h'
+	[[ -n ${STTY_SAVED-} ]] && stty "$STTY_SAVED" </dev/tty 2>/dev/null
+}
+
+# greeting [typed] — print the greeting under the art, optionally typed out.
+greeting() {
+	local typed=${1-} i ch
+	printf '\e[%d;%dH' "$((H / 2 + 2))" "$((INDENT + 1))"
+	[[ $MODE == mono ]] || sgr 5
+	for ((i = 0; i < ${#GREETING}; i++)); do
+		ch=${GREETING:i:1}
+		# highlight the 'flatline' command in amber
+		if [[ $MODE != mono ]]; then
+			[[ ${GREETING:i:10} == "'flatline'" ]] && sgr a
+			((i >= 10)) && [[ ${GREETING:i-10:10} == "'flatline'" ]] && sgr 5
+		fi
+		printf '%s' "$ch"
+		[[ -n $typed ]] && pause 0.012 || typed=""
+	done
+	printf '\e[0m\n'
+}
+
+play() {
+	local static=$1 n
+
+	STTY_SAVED=$(stty -g </dev/tty 2>/dev/null)
+	trap cleanup EXIT
+	# Ctrl-C (or TERM) skips to the end rather than exiting mid-frame: the
+	# interrupted read builtin puts back its own terminal mode as it unwinds,
+	# which would undo a restore done in the trap.
+	trap 'SKIPPED=1' INT TERM
+	stty -echo -icanon </dev/tty 2>/dev/null
+	printf '\e[?25l\e[2J\e[H'
+
+	if [[ $static != static ]]; then
+		# 1. heart monitor: two beats, then the line goes flat
+		ecg_trace
+		for ((n = 4; n <= W; n += 4)); do
+			compose_ecg "$n" 3
+			show
+			pause 0.05 || break
+		done
+		if ((!SKIPPED)); then
+			compose_ecg "$W" 5
+			show
+			pause 0.3
+		fi
+		# 2. construct boot: noise resolves into the portrait
+		for n in 85 60 35 15; do
+			((SKIPPED)) && break
+			compose_noise "$n"
+			show
+			pause 0.12
+		done
+		# 3. the salute
+		for n in 1 2 3 4; do
+			((SKIPPED)) && break
+			compose_frame "$n"
+			show
+			pause 0.3
+		done
+	fi
+
+	# final frame: fingers at the brow
+	compose_frame 3
+	show
+	if [[ $static == static ]] || ((SKIPPED)); then
+		greeting
+	else
+		greeting typed
+	fi
+	cleanup
+}
+
+# can_play — true when the terminal can show the full banner.
+can_play() {
+	[[ ${DIXIE_BANNER-} == off ]] && return 1
+	[[ -t 0 && -t 1 ]] || return 1
+	[[ -n ${TERM-} && $TERM != dumb ]] || return 1
+	local locale=${LC_ALL:-${LC_CTYPE:-${LANG-}}}
+	locale=${locale,,}
+	[[ $locale == *utf-8* || $locale == *utf8* ]] || return 1
+	local rows cols
+	read -r rows cols < <(stty size </dev/tty 2>/dev/null)
+	((${rows:-0} >= MIN_ROWS && ${cols:-0} >= MIN_COLS)) || return 1
+	INDENT=$(((cols - W) / 2))
+}
+
+main() {
+	pick_palette
+	case ${1-} in
+	--frame)
+		local n=${2-}
+		INDENT=2
+		if [[ $n == all ]]; then
+			for ((n = 1; n <= FRAMES; n++)); do
+				printf 'frame %d\n' "$n"
+				compose_frame "$n"
+				draw_canvas
+			done
+		elif [[ $n =~ ^[1-9]$ ]] && ((n <= FRAMES)); then
+			compose_frame "$n"
+			draw_canvas
+		else
+			usage >&2
+			return 2
+		fi
+		;;
+	--boot | "")
+		if [[ $1 == --boot ]]; then
+			if [[ -e $MARKER ]]; then
+				plain_greeting
+				return 0
+			fi
+			: >"$MARKER" 2>/dev/null
+		fi
+		if can_play; then
+			play "${DIXIE_BANNER-on}"
+		else
+			plain_greeting
+		fi
+		;;
+	*)
+		usage >&2
+		return 2
+		;;
+	esac
+}
+
+usage() {
+	sed -n '2,/^$/s/^# \{0,1\}//p' "$0"
+}
+
+main "$@"

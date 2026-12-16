@@ -35,8 +35,14 @@ ENV COPILOT_ALLOW_ALL=true
 # Clean up to reduce image size
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Greeting shown when an interactive shell starts in the container
-RUN echo 'echo "Hey bro, you'"'"'re in. Run '"'"'flatline'"'"' to access my construct."' >> /etc/bash.bashrc
+# UTF-8 locale for the half-block art in the boot banner
+ENV LANG=C.UTF-8
+
+# Dixie Flatline boot banner: animated on the first interactive shell of a
+# container, plain greeting line after that (see dixie/dixie-banner)
+COPY dixie/dixie-banner /usr/local/bin/dixie-banner
+RUN chmod +x /usr/local/bin/dixie-banner \
+	&& echo '[ -x /usr/local/bin/dixie-banner ] && dixie-banner --boot || true' >> /etc/bash.bashrc
 
 # Set working directory
 WORKDIR /workspace
