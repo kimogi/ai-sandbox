@@ -29,12 +29,12 @@ FRAMES=9
 FINAL=9   # the still the banner settles on: fingers at the brow
 DELAY=0.18
 
-GREETING="Hey bro, you're in. Run 'flatline' to access my construct."
+GREETING="Hey bro, you're in. Run 'copilot' to fly along."
 MARKER=/tmp/.dixie-booted
 MIN_COLS=80
 MIN_ROWS=24
 
-# Greeting colours, as in dixie-banner: green text, amber 'flatline'.
+# Greeting colours, as in dixie-banner: green text, amber 'copilot'.
 GREET_256=83 AMBER_256=214
 GREET_16=92 AMBER_16=93
 
@@ -550,9 +550,9 @@ greeting() {
 	sgr greet
 	for ((i = 0; i < ${#GREETING}; i++)); do
 		ch=${GREETING:i:1}
-		# highlight the 'flatline' command in amber
-		[[ ${GREETING:i:10} == "'flatline'" ]] && sgr amber
-		((i >= 10)) && [[ ${GREETING:i-10:10} == "'flatline'" ]] && sgr greet
+		# highlight the 'copilot' command in amber
+		[[ ${GREETING:i:9} == "'copilot'" ]] && sgr amber
+		((i >= 9)) && [[ ${GREETING:i-9:9} == "'copilot'" ]] && sgr greet
 		printf '%s' "$ch"
 		[[ -n $typed ]] && pause 0.012 || typed=""
 	done

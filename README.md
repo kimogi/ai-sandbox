@@ -38,11 +38,11 @@ This will run the Docker container and log you in. The host prints one line:
 Inside the container, the first shell clears the screen and plays the neon Dixie boot banner, which takes about 2.5 seconds. A neon pixel-art portrait raises two fingers to her brow in a salute, against a dark city. Press any key to skip to the end. The banner finishes with:
 
 ```
-Hey bro, you're in. Run 'flatline' to access my construct.
+Hey bro, you're in. Run 'copilot' to fly along.
 root@dixie-box:/workspace#
 ```
 
-The banner plays once per container. Later shells (`bash`, `docker exec`) print only the greeting line. Run `neon-dixie-banner` inside the container to replay it. The original Dixie Flatline banner (a heart-monitor trace flatlines, Dixie's construct boots up and gives you a two-finger salute) is still installed: run `dixie-banner` to see it.
+The banner plays once per container. Later shells (`bash`, `docker exec`) print only the greeting line. Run `neon-dixie-banner` inside the container to replay it.
 
 #### Banner settings
 
