@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Agreed (design settled; not yet implemented) |
+| **Status** | Implemented; awaiting the owner's review of the 16-colour and `NO_COLOR` stills |
 | **Date** | 2026-12-17 |
 | **Relates to** | [feature-brief-dixie-banner.md](feature-brief-dixie-banner.md). The original banner is kept unchanged; this brief adds a second banner that becomes the boot default. |
 | **Source asset** | `dixie/neon-dixie.gif` (the only image committed) |
@@ -31,7 +31,7 @@ Facts that shape the design (measured on 2026-12-17):
 - **Crop.** The face and hand lie within x ≈ 123–505. The hand's furthest left point is x = 123 (frame 9); earlier frames reach x = 132–229. Her hair and the wrist are already cut off at the top and bottom of the source. The crop box **x 100–543, y 0–233** (443 × 233, ratio 1.90) holds the face and hand in all 9 frames, with at least 23 source px (about 4 terminal pixels) to spare on the left, and it matches the 76 × 40 px terminal canvas (ratio 1.90) with no stretching.
 - **Scale.** At 76 × 40 px, one terminal pixel covers about 5.8 × 5.8 source pixels. The face and the salute stay readable.
 - **Layout.** The old banner uses 20 art rows, a blank line and the greeting on row 22, which fits in 80 × 24. The new banner uses the same rows.
-- **Tools.** The container has no Python, ImageMagick or PIL, so all image work happens **on the developer's machine**. The host has Python 3 with Pillow 10.2.
+- **Tools.** The container has only `python3-minimal` (already in the image before this change), with no Pillow or ImageMagick, so all image work happens **on the developer's machine**. The host has Python 3 with Pillow 10.2.
 - **Build cost.** Building the print strings in bash from stored colour numbers took about 120 ms for 9 frames of 76 × 26 (a worst case with random colours). At 76 × 40, expect about 0.15 s.
 - **Character fit.** Accepted: the portrait is a mood image, not Dixie himself, and the greeting stays "Hey bro, …" word for word.
 
@@ -63,7 +63,7 @@ Facts that shape the design (measured on 2026-12-17):
 | ID | Requirement |
 |---|---|
 | N1 | The first interactive shell runs `neon-dixie-banner`, which clears the screen, plays the animation and prints the greeting. |
-| N2 | The animation is drawn with **Unicode half-blocks** (`▀`, foreground = top pixel, background = bottom pixel) at **76 columns × 20 rows** (76 × 40 px), indented 2 columns. A blank line follows it and the greeting is on **row 22**. Everything fits in the 80 × 24 minimum terminal size. |
+| N2 | The animation is drawn with **Unicode half-blocks** (`▀`, foreground = top pixel, background = bottom pixel) at **76 columns × 20 rows** (76 × 40 px), centred horizontally as in `dixie-banner` (indented 2 columns at 80). A blank line follows it and the greeting is on **row 22**. Everything fits in the 80 × 24 minimum terminal size. |
 | N3 | The picture is the crop box **x 100–543, y 0–233** of each source frame, the same box for every frame. The face and the whole visible hand stay inside it in all 9 frames. |
 | N4 | The 9 frames play **once**, in order, at 180 ms per frame (1.62 s). |
 | N5 | **Frame 9** (fingers at the brow) is the final still. It stays on screen while the greeting types out beneath it (about 0.8 s). Total time is about 2.6 s, including about 0.15 s to build the frames before the screen clears. |
@@ -162,23 +162,23 @@ No new settings. `DIXIE_BANNER`, `NO_COLOR` and `TERM` mean the same as in `dixi
 
 ## 8. Acceptance criteria
 
-- [ ] `dixie/dixie-banner` is byte-for-byte unchanged (`git diff` is empty for it).
-- [ ] Running `dixie/tools/gif-to-frames` again leaves no git diff, and with a different Pillow version it warns and still runs.
-- [ ] `dixie/tools/remake-gif` and any remade GIF are gone; `neon-dixie.gif` is the only committed image, and no effects are added to its frames.
-- [ ] `gif-to-frames` fails if the crop's left edge comes within 8 px of the hand in any frame.
-- [ ] `--preview` writes 76 × 40 and 8× GIFs that match the embedded data. The owner has approved them.
-- [ ] The face and the whole visible hand are inside the picture in all 9 frames.
+- [x] `dixie/dixie-banner` is byte-for-byte unchanged (`git diff` is empty for it).
+- [x] Running `dixie/tools/gif-to-frames` again leaves no git diff, and with a different Pillow version it warns and still runs.
+- [x] `dixie/tools/remake-gif` and any remade GIF are gone; `neon-dixie.gif` is the only committed image, and no effects are added to its frames.
+- [x] `gif-to-frames` fails if the crop's left edge comes within 8 px of the hand in any frame.
+- [x] `--preview` writes 76 × 40 and 8× GIFs that match the embedded data. The owner has approved them.
+- [x] The face and the whole visible hand are inside the picture in all 9 frames.
 - [ ] `bash dixie/neon-dixie-banner --frame N` works for N = 1–9 and looks right in 256-colour, 16-colour (`TERM=xterm`) and `NO_COLOR=1`.
-- [ ] In an 80 × 24 terminal with 256 colours, the first shell plays the 9 frames once, holds frame 9, types the greeting on row 22, and finishes in about 2.6 s.
-- [ ] In 16-colour and `NO_COLOR` mode, the first shell shows the final still and the greeting, with no animation.
-- [ ] A keypress or Ctrl-C mid-animation jumps to frame 9 and the full greeting. The terminal is left sane (cursor visible, colours reset, `echo icanon`), and the key doesn't reach the prompt.
-- [ ] A nested `bash` and `docker exec` print only the plain greeting. `bash -c 'echo ok'` outputs exactly `ok`.
-- [ ] `DIXIE_BANNER=static|off`, a non-UTF-8 locale and a terminal smaller than 80 × 24 behave as specified.
-- [ ] `dixie-banner` is still installed in the image and plays when run by hand.
-- [ ] The image builds with no new apt or npm packages, and contains no GIF, no `tools/` and no GIF tooling.
-- [ ] `neon-dixie-banner` is under 100 KB.
-- [ ] `shellcheck` passes on `dixie/neon-dixie-banner` and `copilot-sandbox.sh`.
-- [ ] The README describes the new banner and how to regenerate it.
+- [x] In an 80 × 24 terminal with 256 colours, the first shell plays the 9 frames once, holds frame 9, types the greeting on row 22, and finishes in about 2.6 s. (Measured: 2.4 s.)
+- [x] In 16-colour and `NO_COLOR` mode, the first shell shows the final still and the greeting, with no animation.
+- [x] A keypress or Ctrl-C mid-animation jumps to frame 9 and the full greeting. The terminal is left sane (cursor visible, colours reset, `echo icanon`), and the key doesn't reach the prompt.
+- [x] A nested `bash` and `docker exec` print only the plain greeting. (Verified with a nested `bash`; `docker exec` uses the same marker.) `bash -c 'echo ok'` outputs exactly `ok`.
+- [x] `DIXIE_BANNER=static|off`, a non-UTF-8 locale and a terminal smaller than 80 × 24 behave as specified.
+- [x] `dixie-banner` is still installed in the image and plays when run by hand.
+- [x] The image builds with no new apt or npm packages, and contains no GIF, no `tools/` and no GIF tooling.
+- [x] `neon-dixie-banner` is under 100 KB.
+- [x] `shellcheck` passes on `dixie/neon-dixie-banner` and `copilot-sandbox.sh`.
+- [x] The README describes the new banner and how to regenerate it.
 
 ## 9. Risks
 

@@ -35,14 +35,14 @@ This will run the Docker container and log you in. The host prints one line:
 ▸ Jacking into <your project path>…
 ```
 
-Inside the container, the first shell clears the screen and plays the Dixie Flatline boot banner, which takes about 4 seconds. A heart-monitor trace flatlines, Dixie's construct boots up and he gives you a two-finger salute. Press any key to skip to the end. The banner finishes with:
+Inside the container, the first shell clears the screen and plays the neon Dixie boot banner, which takes about 2.5 seconds. A neon pixel-art portrait raises two fingers to her brow in a salute, against a dark city. Press any key to skip to the end. The banner finishes with:
 
 ```
 Hey bro, you're in. Run 'flatline' to access my construct.
 root@dixie-box:/workspace#
 ```
 
-The banner plays once per container. Later shells (`bash`, `docker exec`) print only the greeting line. Run `dixie-banner` inside the container to replay it.
+The banner plays once per container. Later shells (`bash`, `docker exec`) print only the greeting line. Run `neon-dixie-banner` inside the container to replay it. The original Dixie Flatline banner (a heart-monitor trace flatlines, Dixie's construct boots up and gives you a two-finger salute) is still installed: run `dixie-banner` to see it.
 
 #### Banner settings
 
@@ -52,9 +52,19 @@ Set these on the host before running `copilot-sandbox.sh`. They are passed into 
 |---|---|
 | `DIXIE_BANNER=static` | Show the final frame without the animation. |
 | `DIXIE_BANNER=off` | Print only the greeting line. |
-| `NO_COLOR=1` | Draw the banner without colour. |
+| `NO_COLOR=1` | Show the final frame in shade characters, without colour. |
 
-The banner uses 256 colours when your terminal's `TERM` includes `256color`, and 16 colours otherwise. It falls back to the plain greeting line when the terminal is smaller than 80×24.
+The banner is animated when your terminal's `TERM` includes `256color`. Otherwise it shows the final frame in 16 colours. It falls back to the plain greeting line when the terminal is smaller than 80×24.
+
+#### Regenerating the banner frames
+
+The frames in `dixie/neon-dixie-banner` are generated from `dixie/neon-dixie.gif`. To change them, edit the settings in `dixie/tools/gif-to-frames` and run it on the host (it needs Python 3 and Pillow):
+
+```
+dixie/tools/gif-to-frames --preview /tmp/neon-preview.gif
+```
+
+This rewrites the generated section of `dixie/neon-dixie-banner`. With `--preview`, it also writes the animation as a GIF at terminal size, plus an 8× enlarged copy, so you can check it before building the image.
 
 Run ```copilot``` and follow the usual Copilot CLI setup steps. You only need to set it up once. After setup is done, you can quit the container and relaunch as many instances as you need.
 

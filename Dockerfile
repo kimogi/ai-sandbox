@@ -38,11 +38,12 @@ RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 # UTF-8 locale for the half-block art in the boot banner
 ENV LANG=C.UTF-8
 
-# Dixie Flatline boot banner: animated on the first interactive shell of a
-# container, plain greeting line after that (see dixie/dixie-banner)
-COPY dixie/dixie-banner /usr/local/bin/dixie-banner
-RUN chmod +x /usr/local/bin/dixie-banner \
-	&& echo '[ -x /usr/local/bin/dixie-banner ] && dixie-banner --boot || true' >> /etc/bash.bashrc
+# Boot banners: the neon Dixie banner plays on the first interactive shell of
+# a container, plain greeting line after that (see dixie/neon-dixie-banner).
+# The original Dixie Flatline banner stays installed to run by hand.
+COPY dixie/dixie-banner dixie/neon-dixie-banner /usr/local/bin/
+RUN chmod +x /usr/local/bin/dixie-banner /usr/local/bin/neon-dixie-banner \
+	&& echo '[ -x /usr/local/bin/neon-dixie-banner ] && neon-dixie-banner --boot || true' >> /etc/bash.bashrc
 
 # Set working directory
 WORKDIR /workspace
