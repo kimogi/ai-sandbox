@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="dixie/neon-dixie.gif" alt="Neon Dixie" />
+</p>
+
 ## Docker Sandbox for GitHub Copilot
 
 ***How it works:*** An instance of Copilot CLI runs in _rootless_ Docker container with controlled access to the network and mounted volumes containing relevant context.
