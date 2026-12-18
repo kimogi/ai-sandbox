@@ -32,14 +32,8 @@ Navigate to your project workspace directory with relevant sources and launch ``
 This will run the Docker container and log you in. You should see this banner.
 
 ```
-==========================================
-Launching Copilot sandbox container
-Project: <your project path>
-==========================================
-
-Inside the container, run 'copilot' to open the CLI.
-
-root@copilot-sandbox:/workspace#
+▸ Jacking into <your project path>…"
+root@dixie-box:/workspace#
 ```
 
 Run ```copilot``` and follow the usual Copilot CLI setup steps. You only need to set it up once. After setup is done, you can quit the container and relaunch as many instances as you need.

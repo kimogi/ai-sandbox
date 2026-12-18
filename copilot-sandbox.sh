@@ -12,20 +12,16 @@ if [ ! -d "$PROJECT_PATH" ]; then
 	exit 1
 fi
 
-echo "=========================================="
-echo "Launching Copilot sandbox container"
-echo "Project: $PROJECT_PATH"
-echo "=========================================="
-echo ""
-echo "Inside the container, run 'copilot' to open the CLI."
-echo ""
+echo "▸ Jacking into $PROJECT_PATH…"
 
-# Run the container
 docker run --rm -it \
-	--hostname copilot-sandbox \
+	--hostname dixie-box \
 	--cap-drop ALL \
 	--cap-add CAP_NET_RAW \
 	--security-opt no-new-privileges \
+	-e TERM \
+	-e DIXIE_BANNER \
+	-e NO_COLOR \
 	-v "$PROJECT_PATH":/workspace:rw \
 	-v copilot-sandbox-root:/root \
 	$USER/copilot-sandbox:latest \
